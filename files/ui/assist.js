@@ -19,7 +19,7 @@ export function createAssistViews({ t, act, api, render, field, button, card, ge
     const mode = modeSelect('mode');
     const box = field('prompt', 'textarea', { rows: 4, placeholder: mode.value === 'research' ? t('researchHint') : '' });
     const useLocal = state.packs.some((p) => p.id === 'local-llm' && p.installed) && h('label', {}, h('input', { type: 'checkbox', checked: drafts.get('use-local') ?? false, onchange: (e) => drafts.set('use-local', e.target.checked) }), ' ', t('useLocal'));
-    const practice = h('input', { type: 'checkbox', checked: drafts.get('practice') ?? false, onchange: (e) => drafts.set('practice', e.target.checked) });
+    const practice = h('input', { type: 'checkbox', 'data-tour': 'practice', checked: drafts.get('practice') ?? false, onchange: (e) => drafts.set('practice', e.target.checked) });
     const claude = async () => {
       try { await api('research.claude', { prompt: box.value }); drafts.delete('prompt'); alert(t('sentClaude')); render(); } catch (e) { alert(e.message); }
     };

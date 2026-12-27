@@ -25,6 +25,7 @@ import { createBoardViews } from './board.js';
 import { createFolderViews } from './folders.js';
 import { createStudioViews, designSource } from './studio.js';
 import { dictateButton, commandPalette, agenda, featureGuide } from './extras.js';
+import { startTour, tourRunning, CHAPTERS } from './tour.js';
 import { connectionGuides, spotlight } from './guides.js';
 import { createDailyViews, applyAccent } from './daily.js';
 import { createWorkshop } from './workshop.js';
@@ -59,10 +60,35 @@ function field(key, tag = 'input', props = {}) {
   return el;
 }
 
+// أثناء الدليل التفاعلي كل الطلبات بتروح لبيانات تجريبية، وبعده كل حاجة بترجع زي ما كانت.
+let touring = false;
+async function playTour(from) {
+  if (tourRunning()) return;
+  const before = { view, split, drafts: new Map(drafts) };
+  await startTour({
+    from,
+    show: async (v) => { view = v; render(); },
+    refresh: () => refresh(),
+    enter: async () => {
+      await api('tour.start', {});
+      touring = true; split = null; drafts.clear();
+      await refresh();
+      return async () => {
+        touring = false;
+        await api('tour.end', {});
+        drafts.clear();
+        for (const [k, v] of before.drafts) drafts.set(k, v);
+        view = before.view; split = before.split;
+        await refresh();
+      };
+    },
+  }).catch((e) => alert(e.message));
+}
+
 async function api(name, body) {
   const res = await fetch(`/api/${name}`, {
     method: body === undefined ? 'GET' : 'POST',
-    headers: { 'x-ui-token': token, 'content-type': 'application/json' },
+    headers: { 'x-ui-token': token, 'content-type': 'application/json', ...(touring && !name.startsWith('tour.') ? { 'x-tour': '1' } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json();
@@ -460,7 +486,9 @@ const views = {
       () => { view = 'home'; render(); },
     ];
     // مفيش خطوة بتتفتح قبل ما اللي قبلها تنجح.
-    return [connectionGuides({ state, button, card, h, act, open: (v, sel) => { view = v; render(); window.scrollTo(0, 0); spotlight(sel); } }), featureGuide({ t, button, card, go: (v) => { view = v; render(); } }), ...passed.map((ok, i) => card(`${i + 1}. ${t(`g${i + 1}`)}`, h('div', { class: 'row' },
+    return [card('الدليل التفاعلي', h('p', { class: 'mute' }, 'البرنامج بيشتغل قدامك لوحده: ينوّر ويشاور ويكتب، على بيانات تجريبية. توقفه أو تسرّعه أو تقفله في أي لحظة (Esc).'),
+      h('div', { class: 'row' }, button('▶ ابدأ من الأول', () => playTour(), 'primary')),
+      h('div', { class: 'row chips' }, CHAPTERS.map((c) => button(c, () => playTour(c), 'chip')))), connectionGuides({ state, button, card, h, act, open: (v, sel) => { view = v; render(); window.scrollTo(0, 0); spotlight(sel); } }), featureGuide({ t, button, card, go: (v) => { view = v; render(); } }), ...passed.map((ok, i) => card(`${i + 1}. ${t(`g${i + 1}`)}`, h('div', { class: 'row' },
       h('span', { class: `pill ${ok ? 'passed' : ''}` }, ok ? t('passed') : t('waiting')),
       h('button', { type: 'button', disabled: i > 0 && !passed[i - 1], onclick: go[i] }, t('tryIt')))))];
   },
@@ -565,6 +593,8 @@ addEventListener('keydown', (e) => {
 });
 
 await refresh();
+// أول مرة بس: الدليل بيبدأ لوحده.
+if (!state.settings.tourPlayed && !navigator.webdriver) playTour();
 // رابط جديد (بتوكن جديد) في نفس التبويب لازم يعيد التحميل.
 addEventListener('hashchange', () => location.reload());
 const events = new EventSource(`/api/events?t=${token}`);

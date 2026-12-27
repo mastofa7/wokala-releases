@@ -6,7 +6,7 @@ import { randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, readdirSync, createWriteStream, unlinkSync, existsSync, writeFileSync, rmSync, statSync, mkdirSync } from 'node:fs';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { freemem, totalmem } from 'node:os';
+import { freemem, tmpdir, totalmem } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, extname } from 'node:path';
 import { openStore } from '../core/db.mjs';
@@ -16,6 +16,7 @@ import { createLibrary, EXTS, normalize } from '../core/books.mjs';
 import { buildDocx } from '../core/word.mjs';
 import { SKILLS, SPECIALISTS } from '../core/assist.mjs';
 import { createPacks, AUDIO, MEDIA, NOT_HERE } from '../core/packs.mjs';
+import { runPractice } from '../core/engines/index.mjs';
 import { findAgy } from '../core/engines/acp-client.mjs';
 import { createLocalEngine } from '../core/engines/local.mjs';
 import { buildPdf, buildXlsx, buildPptx, fetchPage, createBackup, stageRestore, applyPendingRestore } from '../core/portability.mjs';
@@ -89,7 +90,7 @@ const STATIC = {
   '/': ['index.html', 'text/html'], '/icon.png': ['icon.png', 'image/png'], '/app.js': ['app.js', 'text/javascript'],
   '/style.css': ['style.css', 'text/css'], '/i18n.js': ['i18n.js', 'text/javascript'],
   '/bench.html': ['bench.html', 'text/html'], '/bench.js': ['bench.js', 'text/javascript'], '/budget.js': ['budget.js', 'text/javascript'], '/qr.js': ['vendor/qrcode.mjs', 'text/javascript'],
-  '/office.js': ['office.js', 'text/javascript'], '/guides.js': ['guides.js', 'text/javascript'], '/daily.js': ['daily.js', 'text/javascript'], '/daily-core.js': ['daily-core.js', 'text/javascript'], '/workshop.js': ['workshop.js', 'text/javascript'], '/dom.js': ['dom.js', 'text/javascript'], '/library.js': ['library.js', 'text/javascript'], '/assist.js': ['assist.js', 'text/javascript'], '/packs.js': ['packs.js', 'text/javascript'], '/tools.js': ['tools.js', 'text/javascript'], '/toolbox.js': ['toolbox.js', 'text/javascript'], '/tooldata.js': ['tooldata.js', 'text/javascript'], '/research.js': ['research.js', 'text/javascript'], '/providers.js': ['providers.js', 'text/javascript'], '/records.js': ['records.js', 'text/javascript'], '/knowledge.js': ['knowledge.js', 'text/javascript'], '/team.js': ['team.js', 'text/javascript'], '/toolkit.js': ['toolkit.js', 'text/javascript'], '/imagelab.js': ['imagelab.js', 'text/javascript'], '/subtitles.js': ['subtitles.js', 'text/javascript'], '/board.js': ['board.js', 'text/javascript'], '/folders.js': ['folders.js', 'text/javascript'], '/studio.js': ['studio.js', 'text/javascript'], '/graphics.js': ['graphics.js', 'text/javascript'], '/automation.js': ['automation.js', 'text/javascript'], '/recipes.js': ['recipes.js', 'text/javascript'], '/goals.js': ['goals.js', 'text/javascript'], '/more.js': ['more.js', 'text/javascript'], '/live.js': ['live.js', 'text/javascript'], '/pitch-worklet.js': ['pitch-worklet.js', 'text/javascript'], '/chess.js': ['chess.js', 'text/javascript'], '/extras.js': ['extras.js', 'text/javascript'], '/data.js': ['data.js', 'text/javascript'], '/markdown.js': ['markdown.js', 'text/javascript'],
+  '/office.js': ['office.js', 'text/javascript'], '/tour.js': ['tour.js', 'text/javascript'], '/tour-script.js': ['tour-script.js', 'text/javascript'], '/guides.js': ['guides.js', 'text/javascript'], '/daily.js': ['daily.js', 'text/javascript'], '/daily-core.js': ['daily-core.js', 'text/javascript'], '/workshop.js': ['workshop.js', 'text/javascript'], '/dom.js': ['dom.js', 'text/javascript'], '/library.js': ['library.js', 'text/javascript'], '/assist.js': ['assist.js', 'text/javascript'], '/packs.js': ['packs.js', 'text/javascript'], '/tools.js': ['tools.js', 'text/javascript'], '/toolbox.js': ['toolbox.js', 'text/javascript'], '/tooldata.js': ['tooldata.js', 'text/javascript'], '/research.js': ['research.js', 'text/javascript'], '/providers.js': ['providers.js', 'text/javascript'], '/records.js': ['records.js', 'text/javascript'], '/knowledge.js': ['knowledge.js', 'text/javascript'], '/team.js': ['team.js', 'text/javascript'], '/toolkit.js': ['toolkit.js', 'text/javascript'], '/imagelab.js': ['imagelab.js', 'text/javascript'], '/subtitles.js': ['subtitles.js', 'text/javascript'], '/board.js': ['board.js', 'text/javascript'], '/folders.js': ['folders.js', 'text/javascript'], '/studio.js': ['studio.js', 'text/javascript'], '/graphics.js': ['graphics.js', 'text/javascript'], '/automation.js': ['automation.js', 'text/javascript'], '/recipes.js': ['recipes.js', 'text/javascript'], '/goals.js': ['goals.js', 'text/javascript'], '/more.js': ['more.js', 'text/javascript'], '/live.js': ['live.js', 'text/javascript'], '/pitch-worklet.js': ['pitch-worklet.js', 'text/javascript'], '/chess.js': ['chess.js', 'text/javascript'], '/extras.js': ['extras.js', 'text/javascript'], '/data.js': ['data.js', 'text/javascript'], '/markdown.js': ['markdown.js', 'text/javascript'],
 };
 // ملفات المكتب: قايمة ثابتة من الفولدر وقت التشغيل، مفيش مسار من المستخدم.
 const TYPES = { json: 'application/json', gltf: 'model/gltf+json', bin: 'application/octet-stream', jpg: 'image/jpeg', png: 'image/png', css: 'text/css' };
@@ -423,7 +424,7 @@ export function createApp({ dataDir, bridgeToken, engines, quotaReader = readQuo
     phone: { on: store.setting('phoneOn', false), level: store.setting('phoneLevel', 0), port: phone.port, relayUrl: store.setting('relayUrl', ''), relayOnline: relay.online, room: phoneKey ? roomOf(phoneKey) : null },
     telegram: { on: telegram.running, paired: store.setting('telegramChat', null) !== null, code: telegram.pairCode },
     webhook: store.setting('webhook', ''),
-    settings: { workDir: store.setting('workDir', ''), approvalMode: store.setting('approvalMode', 'ask'), ruleProposals: store.setting('ruleProposals', []), dialects: store.setting('dialects', {}), office: store.setting('office', {}), media: store.setting('media', false), delegation: store.setting('delegation', false), agentTools: store.setting('agentTools', false), respCache: store.setting('respCache', false), autoResume: store.setting('autoResume', false), maxSteps: store.setting('maxSteps', 40), spendCap: store.setting('spendCap', 0), fallback: store.setting('fallback', ''), inboxOp: store.setting('inboxOp', ''), dailyLimit: store.setting('dailyLimit', 0), houseRules: store.setting('houseRules', ''), shareBooks: store.setting('shareBooks', false), maxParallel: store.setting('maxParallel', 2), allowDangerous: store.setting('allowDangerous', false), claudeCli: store.setting('claudeCli', false), privacySeen: store.setting('privacySeen', false), stopTried: store.setting('stopTried', false) },
+    settings: { workDir: store.setting('workDir', ''), approvalMode: store.setting('approvalMode', 'ask'), ruleProposals: store.setting('ruleProposals', []), dialects: store.setting('dialects', {}), office: store.setting('office', {}), media: store.setting('media', false), delegation: store.setting('delegation', false), agentTools: store.setting('agentTools', false), respCache: store.setting('respCache', false), autoResume: store.setting('autoResume', false), maxSteps: store.setting('maxSteps', 40), spendCap: store.setting('spendCap', 0), fallback: store.setting('fallback', ''), inboxOp: store.setting('inboxOp', ''), dailyLimit: store.setting('dailyLimit', 0), houseRules: store.setting('houseRules', ''), shareBooks: store.setting('shareBooks', false), maxParallel: store.setting('maxParallel', 2), allowDangerous: store.setting('allowDangerous', false), claudeCli: store.setting('claudeCli', false), privacySeen: store.setting('privacySeen', false), stopTried: store.setting('stopTried', false), tourPlayed: store.setting('tourPlayed', false) },
     claudeQuota: store.setting('claudeQuota', null),
     memory: { freeGb: +(freemem() / 1024 ** 3).toFixed(1), totalGb: +(totalmem() / 1024 ** 3).toFixed(1) },
   });
@@ -439,7 +440,25 @@ export function createApp({ dataDir, bridgeToken, engines, quotaReader = readQuo
     return store.setting('videoRoom', '');
   };
 
+  // الدليل التفاعلي بيشتغل على نسخة تانية من البرنامج ببيانات مؤقتة، وكل محركاتها تمرين: مفيش حصة ولا لمس لبياناتك.
+  let tour = null;
+  const endTour = async () => {
+    if (!tour) return;
+    const { app, dir } = tour;
+    tour = null;
+    await app.close();
+    rmSync(dir, { recursive: true, force: true });
+  };
+
   const actions = {
+    'tour.start': async () => {
+      await endTour();
+      const dir = mkdtempSync(join(tmpdir(), 'wokala-tour-'));
+      const app = createApp({ dataDir: dir, bridgeToken: randomBytes(24).toString('hex'), engines: { agy: runPractice, claude: runPractice, practice: runPractice }, quotaReader: () => [] });
+      tour = { app, port: await app.listen(), dir };
+      store.setSetting('tourPlayed', true);
+    },
+    'tour.end': endTour,
     // يفتح الفولدر وملف الموصل متحدد، عشان المستخدم يختاره بنفسه في Claude Desktop.
     'open.connector': () => {
       const file = [join(UI, '..', 'wokala.mcpb'), join(UI, '..', 'dist', 'wokala.mcpb')].find((f) => existsSync(f));
@@ -1168,6 +1187,16 @@ export function createApp({ dataDir, bridgeToken, engines, quotaReader = readQuo
       if (req.method === 'POST' && url.pathname === '/v1/chat/completions') return send(...await openai(req));
       const token = req.headers['x-ui-token'] ?? url.searchParams.get('t');
       if (!same(token, uiToken)) return send(401, { error: 'غير مصرح' });
+      // طلبات الشاشة أثناء الدليل بتروح للنسخة التجريبية.
+      if (req.headers['x-tour'] && url.pathname.startsWith('/api/') && !url.pathname.startsWith('/api/tour.')) {
+        if (!tour) return send(409, { error: 'الدليل اتقفل.' });
+        req.headers.host = `127.0.0.1:${tour.port}`;
+        req.headers['x-ui-token'] = tour.app.uiToken;
+        delete req.headers.origin;
+        delete req.headers['x-tour'];
+        tour.app.server.emit('request', req, res);
+        return;
+      }
       if (req.method === 'GET' && url.pathname === '/api/events') {
         res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
         res.write(': ok\n\n');
@@ -1416,6 +1445,6 @@ export function createApp({ dataDir, bridgeToken, engines, quotaReader = readQuo
   return {
     server, store, orchestrator, inbox, library, packs, uiToken,
     listen: (port = 0) => new Promise((resolve) => server.listen(port, '127.0.0.1', () => { listenPort = server.address().port; resolve(listenPort); })),
-    async close() { clearInterval(ticker); clearInterval(scanner); await orchestrator.shutdown(); localEngine.stop(); packs.cancel(); library.cancelOcr(); await library.idle(); phone.stop(); relay.stop(); telegram.stop(); door.stop(); for (const r of listeners) r.end(); server.closeAllConnections(); await new Promise((r) => server.close(r)); store.close(); },
+    async close() { await endTour(); clearInterval(ticker); clearInterval(scanner); await orchestrator.shutdown(); localEngine.stop(); packs.cancel(); library.cancelOcr(); await library.idle(); phone.stop(); relay.stop(); telegram.stop(); door.stop(); for (const r of listeners) r.end(); server.closeAllConnections(); await new Promise((r) => server.close(r)); store.close(); },
   };
 }
