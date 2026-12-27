@@ -1,0 +1,30 @@
+{
+  "name": "wokala-mostafa",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server/start.mjs",
+    "test": "node --test test/app.test.mjs test/chess.test.mjs test/more.test.mjs test/daily.test.mjs test/workshop.test.mjs test/auto.test.mjs test/live.test.mjs detector/detector.test.mjs",
+    "installer": "node tools/build-installer.mjs",
+    "phase0": "node src/phase0/main.mjs",
+    "pack:connector": "mcpb pack connector dist/wokala.mcpb"
+  },
+  "devDependencies": {
+    "@anthropic-ai/mcpb": "^2.1.2"
+  },
+  "dependencies": {
+    "jszip": "^3.10.2",
+    "@mediapipe/tasks-vision": "^1.5.0",
+    "@napi-rs/canvas": "^1.2.1",
+    "docx": "^9.19.0",
+    "exceljs": "4.4.0",
+    "mammoth": "^1.13.1",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "^6.5.438",
+    "pptxgenjs": "4.0.1",
+    "qrcode-generator": "^2.0.4",
+    "tesseract.js": "^7.0.0",
+    "three": "^0.188.0"
+  }
+}

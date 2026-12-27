@@ -1,0 +1,23 @@
+{
+  "bias": 2.486769101093747,
+  "report": {
+    "modern": {
+      "test": 515,
+      "accuracy": 93.6,
+      "humanFlagged": 3.7,
+      "aiCaught": 89.3,
+      "humans": 244,
+      "ai": 271
+    },
+    "heritage": {
+      "test": 713,
+      "accuracy": 89.3,
+      "humanFlagged": 4.5,
+      "aiCaught": 85,
+      "humans": 600,
+      "ai": 113
+    }
+  },
+  "data": "ALHD 10% (CC BY-NC 4.0), OpenITI 2025.1.9 (CC BY-NC-SA 4.0), Qwen2.5-7B samples",
+  "nonCommercial": true
+}

@@ -1,0 +1,9 @@
+body{font-family:"Segoe UI",sans-serif;max-width:640px;margin:0 auto;padding:16px;background:#12161c;color:#eef2f6}
+h1{font-size:1.3rem;text-align:center}
+#face{display:block;width:140px;margin:0 auto}.head{fill:#2b3a4d}.eye{fill:#eef2f6}
+#face.talking #mouth{animation:talk .25s infinite alternate}@keyframes talk{to{ry:10px}}
+#log{display:flex;flex-direction:column;gap:8px;min-height:40vh;margin:12px 0}
+.msg{white-space:pre-wrap;padding:10px 14px;border-radius:14px;max-width:85%}.me{background:#2f6fd0;align-self:flex-start}.bot{background:#232c38;align-self:flex-end}
+form{display:flex;flex-direction:column;gap:8px}input,textarea,button{font:inherit;padding:10px;border-radius:10px;border:1px solid #394656;background:#1a212b;color:inherit}
+button{background:#2f6fd0;border:0}[hidden]{display:none!important}
+#world{width:100%;height:auto;border-radius:12px;touch-action:none}#call{display:block;text-align:center;background:#22a06b;color:#fff;padding:10px;border-radius:10px;text-decoration:none}
